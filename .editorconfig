@@ -1,0 +1,9 @@
+root = true
+
+# These data files date back to the Delphi version and are CP1252 encoded. EditorConfig has no
+# cp1252 charset, but latin1 round-trips every byte unchanged (only 0x80-0x9F, e.g. the bullet
+# point, display differently). Opening and saving them as UTF-8 silently turns every umlaut into
+# U+FFFD and breaks the game/tests.
+[{assets/*.ini,levels/*.pml}]
+charset = latin1
+end_of_line = crlf

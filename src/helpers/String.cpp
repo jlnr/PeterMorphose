@@ -7,9 +7,10 @@
 int string_to_int(std::string_view str, int base)
 {
     int value = 0;
-    const auto [end, error] = std::from_chars(str.data(), str.data() + str.size(), value, base);
+    const char* end = str.data() + str.size();
+    const auto [consumed_until, error] = std::from_chars(str.data(), end, value, base);
     // The whole string must be consumed and parse cleanly.
-    if (error != std::errc() || end != str.data() + str.size()) {
+    if (error != std::errc() || consumed_until != end) {
         throw std::invalid_argument("string_to_int: not an integer: '" + std::string(str) + "'");
     }
     return value;
@@ -69,8 +70,15 @@ void utf8_to_latin1(std::string& str)
             str.replace(i, 4, "?");
         }
         else if (byte >= 0xE0) {
-            // All three-byte UTF-8 sequences are out of range -> turn into ?.
-            str.replace(i, 3, "?");
+            if (str.compare(i, 3, "\xE2\x80\xA2") == 0) {
+                // Keep the bullet at 0x95, where this game's Windows-1252 font has its glyph.
+                // This allows the game to use UTF-8 in its .cpp source files.
+                str.replace(i, 3, 1, '\x95');
+            }
+            else {
+                // All other three-byte UTF-8 sequences are out of range -> turn into ?.
+                str.replace(i, 3, "?");
+            }
         }
         else if (byte >= 0xC0) {
             if (i == str.length() - 1) {
@@ -126,7 +134,7 @@ TEST_CASE("String")
 
     SUBCASE("latin1_to_utf8")
     {
-        std::string s = "\xe4\xf6\xfc\xdf"; // äöüß in Latin-1
+        std::string s = "\xe4\xf6\xfc\xdf"; // äöüß in Latin-1 (or CP1252)
         latin1_to_utf8(s);
         CHECK(s == "äöüß");
 
@@ -137,7 +145,7 @@ TEST_CASE("String")
 
     SUBCASE("utf8_to_latin1")
     {
-        std::string s = "äöüß"; // round-trips back to Latin-1
+        std::string s = "äöüß"; // round-trips back to Latin-1 (or CP1252)
         utf8_to_latin1(s);
         CHECK(s == "\xe4\xf6\xfc\xdf");
 
@@ -145,9 +153,9 @@ TEST_CASE("String")
         utf8_to_latin1(ascii);
         CHECK(ascii == "Peter Morphose 2001");
 
-        std::string euro = "€"; // not representable in Latin-1
-        utf8_to_latin1(euro);
-        CHECK(euro == "?");
+        std::string emoji = "😀"; // not representable in Latin-1
+        utf8_to_latin1(emoji);
+        CHECK(emoji == "?");
     }
 
     SUBCASE("split")

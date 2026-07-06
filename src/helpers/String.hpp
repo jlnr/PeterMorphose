@@ -23,7 +23,7 @@ std::string byte_to_hex(std::uint8_t byte);
 
 /// Converts a string from ISO Latin-1 to UTF-8 in place. This is a quick & dirty conversion based
 /// on the fact that the first 256 Unicode code points are roughly equivalent to the Windows
-/// codepage that this game used back in 2001.
+/// codepage (CP1252) that this game used back in 2001.
 void latin1_to_utf8(std::string& str);
 
 /// Converts a string from UTF-8 to ISO Latin-1 in place, the inverse of latin1_to_utf8.
