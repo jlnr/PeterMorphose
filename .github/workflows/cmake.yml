@@ -1,0 +1,61 @@
+name: CMake
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD_TYPE: Debug
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake clang libsdl3-dev libgl1-mesa-dev libgl1-mesa-dri libfontconfig1-dev xvfb
+
+      - name: Configure and write compile_commands.json
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: doctests
+        env:
+          SDL_VIDEO_FORCE_EGL: 1
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: xvfb-run --auto-servernum ctest -C $BUILD_TYPE --test-dir build --no-tests=error --output-on-failure
+
+      - name: clang-tidy
+        uses: cpp-linter/cpp-linter-action@v2
+        id: linter
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          style: ''                  # only clang-tidy, no clang-format
+          tidy-checks: ''            # use .clang-tidy
+          database: build            # path to compile_commands.json
+          files-changed-only: true
+          version: '24'              # to match current CLion
+          ignore: 'build|vendor'     # do not recurse into Gosu or other deps
+
+      # Let's revisit clang-tidy findings when Gosu itself has sorted its own rules out.
+      #
+      # - name: Fail on findings
+      #   if: steps.linter.outputs.checks-failed > 0
+      #   run: exit 1
