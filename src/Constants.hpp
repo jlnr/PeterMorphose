@@ -218,7 +218,7 @@ enum PMID : std::uint8_t
     ID_FX_SPARKLE = 0x53,
     ID_FX_MAX = 0x53,
 
-    ID_MAX = 0x53
+    ID_MAX = 0x53,
 };
 
 /// -1 for DIR_LEFT and +1 for DIR_RIGHT, like RealDir in Delphi.
@@ -234,7 +234,7 @@ inline Direction other_dir(Direction direction)
     return direction == DIR_LEFT ? DIR_RIGHT : DIR_LEFT;
 }
 
-/// Random integer. Adding an overload to Gosu::random because would be a subtle breaking change.
+/// Random integer. (Adding an overload to Gosu::random would be a subtle breaking change -> avoid.)
 inline int rand(int n)
 {
     return static_cast<int>(Gosu::random(0, n));
