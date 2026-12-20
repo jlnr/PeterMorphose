@@ -59,3 +59,45 @@ jobs:
       # - name: Fail on findings
       #   if: steps.linter.outputs.checks-failed > 0
       #   run: exit 1
+
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      # Tests only run in the Linux job; Windows runners have no GPU, and the EXE should not
+      # run doctests on every launch.
+      # The static MSVC runtime (/MT) means testers do not need the Visual C++ Redistributable.
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DENABLE_TESTING=OFF
+          -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      # The game loads assets/ and levels/ relative to the working directory, which is the
+      # EXE's folder when it is started by double-clicking.
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p dist/PeterMorphose
+          cp build/Release/PeterMorphose.exe vendor/gosu/lib64/SDL3.dll dist/PeterMorphose/
+          cp -r assets levels dist/PeterMorphose/
+
+      # Every PR gets a Windows build, but only pushes to master and PRs from branches of this
+      # repository upload an EXE. Pull requests from forks must not be able to publish binaries
+      # that look official. (Fork PRs can edit this condition; maintainers must review workflow
+      # changes before approving a fork PR's run.)
+      - name: Upload EXE
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@v7
+        with:
+          name: PeterMorphose-windows-${{ github.event.pull_request.head.sha || github.sha }}
+          path: dist/
+          if-no-files-found: error
